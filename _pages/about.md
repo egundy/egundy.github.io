@@ -11,7 +11,7 @@ I'm finishing an M.S. in Quantitative Methods in the Social Sciences at the CUNY
 
 I'm looking for quantitative research and data analysis jobs in New York City.
 
-[Download my resume](/files/evan_gunderson_resume.pdf){: .btn} [Email me](mailto:egunderson@gradcenter.cuny.edu){: .btn}
+[Download my resume](/files/evan_gunderson_resume.pdf){: .btn} [Email me](mailto:eva.gunderson94@gc.cuny.edu){: .btn}
 
 ## Projects
 
