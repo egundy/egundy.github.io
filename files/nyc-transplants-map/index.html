@@ -76,7 +76,6 @@
 <script>
 const GROUPS = { all: 'Everyone', white: 'White', black: 'Black', hispanic: 'Hispanic', asian: 'Asian', whiteba: 'White college graduates' };
 const PEOPLE = { all: 'transplants', white: 'white transplants', black: 'Black transplants', hispanic: 'Hispanic transplants', asian: 'Asian transplants', whiteba: 'white college-educated transplants' };
-const RESIDENTS = { all: 'residents', white: 'white residents', black: 'Black residents', hispanic: 'Hispanic residents', asian: 'Asian residents' };
 const CITIES = { 'New York': '36', 'Los Angeles': '06', 'Chicago': '17', 'Boston': '25', 'Philadelphia': '42' };
 const PLACES = { 'New York': 'New York City', 'Los Angeles': 'Los Angeles County', 'Chicago': 'Cook County (Chicago)', 'Boston': 'Suffolk County (Boston)', 'Philadelphia': 'Philadelphia' };
 const RAMP = ['#cce3fd', '#9dc8f7', '#6aabf1', '#2370cd', '#1757ac', '#0e3d7e'];
@@ -99,18 +98,19 @@ const pct = v => v < 1 ? 'under 1%' : `${v.toFixed(v < 10 ? 1 : 0)}%`;
 const and = a => a.length > 2 ? `${a.slice(0, -1).join(', ')}, and ${a[a.length - 1]}` : a.join(' and ');
 const color = (v, cuts) => v == null ? EMPTY : RAMP[cuts.filter(c => v >= c).length];
 const state = { view: 'flow', measure: 'born', city: 'New York', group: 'all', year: '2024' };
-let origins, moves, states, districts, map, layer, timer, flows = {}, hovered = null;
+let origins, moves, neighborhoods, states, districts, map, layer, timer, flows = {}, hovered = null;
 
 // Recent moves are only available for New York.
 const moving = () => state.view === 'flow' && state.measure === 'moved';
 const city = () => moving() ? 'New York' : state.city;
-const source = () => (moving() ? moves : origins)[city()];
+const source = () => state.view === 'live' ? neighborhoods : (moving() ? moves : origins)[city()];
 const years = () => Object.keys(source()[state.group] || {});
 const current = () => source()[state.group][state.year];
+const end = text => +text.slice(-4);
 const span = text => text.replace('-', '–');
 
 function valueOf(f) {
-  if (state.view === 'live') return f.properties[state.group];
+  if (state.view === 'live') return (current().areas[f.properties.area] || [null])[0];
   const v = current().states[f.id];
   return v === undefined ? null : v;
 }
@@ -132,8 +132,15 @@ function tip(l) {
   name.textContent = p.name;
   let text;
   if (state.view === 'live') {
-    text = !p.residential ? 'Park, airport, or few residents' : v == null ? `Too few ${RESIDENTS[state.group]} to estimate`
-      : `${pct(v)} of ${RESIDENTS[state.group]} were born in another state` + (p[state.group + '_rough'] ? ' (rough estimate)' : '');
+    const all = source()[state.group], first = Object.keys(all)[0], then = all[first].areas[p.area];
+    if (!source().all[state.year].areas[p.area]) text = 'Park or airport';
+    else if (v == null) text = `Too few ${ADULTS[state.group]} to estimate`;
+    else {
+      const rough = current().areas[p.area][1] || (then && then[1]);
+      text = `${pct(v)} of ${ADULTS[state.group]}, ${span(state.year)}`;
+      if (state.year !== first && then) text += `. It was ${pct(then[0])} in ${first}`;
+      text += rough ? ' (rough estimate).' : '.';
+    }
   } else if (state.view === 'flow' && v != null && f.id !== CITIES[city()]) {
     const n = round(people(f.id));
     text = !moving() ? `${n} ${PEOPLE[state.group]} in ${state.year} (${pct(v)})`
@@ -162,21 +169,21 @@ function options(select, items, chosen) {
 // Make the controls match the data: small groups are not available in every city or year.
 function syncControls() {
   const from = state.view !== 'live';
-  const groups = Object.keys(GROUPS).filter(g => from ? source()[g] : g !== 'whiteba');
+  const groups = Object.keys(GROUPS).filter(g => source()[g]);
   if (!groups.includes(state.group)) state.group = 'all';
   options($('group'), groups.map(g => [g, GROUPS[g]]), state.group);
-  $('time').hidden = !from;
   $('city-label').hidden = !from || moving();
   $('measure-label').hidden = state.view !== 'flow';
-  if (!from) return;
   const ys = years();
-  if (!ys.includes(state.year)) state.year = ys.reduce((a, b) => Math.abs(parseInt(b) - parseInt(state.year)) <= Math.abs(parseInt(a) - parseInt(state.year)) ? b : a);
+  if (!ys.includes(state.year)) state.year = ys.reduce((a, b) => Math.abs(end(b) - end(state.year)) < Math.abs(end(a) - end(state.year)) ? b : a);
   $('year').max = ys.length - 1;
   $('year').value = ys.indexOf(state.year);
   $('time').hidden = ys.length < 2;
 }
 
 function draw() {
+  $('year-text').textContent = span(state.year);
+  $('year').setAttribute('aria-valuetext', state.year);
   if (state.view === 'flow') return drawFlows();
   layer.setStyle(f => ({ fillColor: fill(f), fillOpacity: 1, color: '#fff', weight: 0.8 }));
   const cuts = CUTS[state.view], key = cuts.map((c, i) => [RAMP[i], i ? `${cuts[i - 1]}–${c}%` : `Under ${c}%`]);
@@ -184,15 +191,14 @@ function draw() {
   if (state.view === 'from') {
     const d = current(), names = Object.fromEntries(states.features.map(f => [f.id, f.properties.name]));
     const rows = Object.entries(d.states).filter(([id, v]) => v != null && names[id]).sort((a, b) => b[1] - a[1]).map(([id, v]) => [names[id], v]);
-    $('year-text').textContent = state.year;
-    $('year').setAttribute('aria-valuetext', state.year);
     $('summary').textContent = `${PLACES[state.city]} had about ${d.total.toLocaleString('en-US')} ${PEOPLE[state.group]} in ${state.year}. The most common birth states were ${and(rows.slice(0, 3).map(r => r[0]))}.`;
     list('Born in', rows);
     key.push([HOME, 'Home state'], [EMPTY, 'Too few to estimate']);
   } else {
-    const rows = districts.features.map(f => [f.properties.name, valueOf(f)]).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
-    $('summary').textContent = `Share of ${RESIDENTS[state.group]} of all ages who were born in another state, 2020 to 2024. It is highest in ${rows[0][0]}, at ${pct(rows[0][1])}.`;
-    list('Community district', rows);
+    const rows = districts.features.map(f => [f.properties.name, valueOf(f), (current().areas[f.properties.area] || [])[1]]).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
+    const sure = rows.filter(r => !r[2]), when = /-/.test(state.year) ? `from ${state.year.replace('-', ' to ')}` : `in ${state.year}`;
+    $('summary').textContent = `Share of ${ADULTS[state.group]} in each neighborhood who were born in another state, ${when}. It was highest in ${sure[0][0]} (${pct(sure[0][1])}).`;
+    list('Born in another state', rows.map(r => r.slice(0, 2)));
     key.push([EMPTY, 'Park or too few to estimate']);
   }
   $('key').replaceChildren(...key.map(([c, text]) => {
@@ -310,8 +316,6 @@ function drawFlows() {
   rows.sort((a, b) => b[1] - a[1]);
   const [top, share] = Object.entries(region).sort((a, b) => b[1] - a[1])[0], total = d.total.toLocaleString('en-US');
   const leaders = `The top states were ${and(rows.slice(0, 3).map(r => r[0]))}.`;
-  $('year-text').textContent = span(state.year);
-  $('year').setAttribute('aria-valuetext', state.year);
   $('summary').textContent = !moving() ? `${PLACES[state.city]} had about ${total} ${PEOPLE[state.group]} in ${state.year}. More were born in the ${top} than in any other region (${pct(share)}). The top birth state was ${rows[0][0]}.`
     : d.years === 5 ? `In ${state.year}, about ${total} ${ADULTS[state.group]} in New York City had lived in another state five years earlier. ${leaders}`
       : `From ${state.year.replace('-', ' to ')}, about ${total} ${ADULTS[state.group]} a year moved to New York City from another state. ${leaders}`;
@@ -365,9 +369,10 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 }));
 
 const load = file => fetch(file).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-Promise.all([load('origins.json'), load('states.json'), load('districts.json'), load('moves.json')]).then(([o, s, d, m]) => {
+Promise.all([load('origins.json'), load('states.json'), load('districts.json'), load('moves.json'), load('neighborhoods.json')]).then(([o, s, d, m, n]) => {
   origins = o;
   moves = m;
+  neighborhoods = n;
   states = topojson.feature(s, s.objects.states);
   districts = topojson.feature(d, d.objects.d);
   options($('city'), Object.keys(CITIES).map(c => [c, c]), state.city);
