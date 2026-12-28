@@ -12,7 +12,7 @@ site_theme               : "default" # The available themes options are "default
 title                    : "Evan Gunderson"
 title_separator          : "-"
 name                     : &name "Evan Gunderson"
-description              : &description "Evan Gunderson's academic portfolio"   # Update this with a general description of your site, this is the default if not overridden by a page
+description              : &description "Data analysis and quantitative research projects by Evan Gunderson"   # Update this with a general description of your site, this is the default if not overridden by a page
 url                      : https://egundy.github.io # The base hostname & protocol for your site e.g. "https://[your GitHub username].github.io",
                                                            # or if you already have some other page hosted on Github then use "https://[your GitHub username].github.io/[Your Repo Name]"
 baseurl                  : "" # the subpath of your site, e.g. "/blog"
@@ -23,13 +23,13 @@ repository               : "egundy/egundy.github.io"
 #               Additional customization can be done by editing /_includes/author-profile.html
 author:
   # Biographic information
-  avatar           : "profile.png"
+  avatar           : # Photo filename in /images/, such as "profile.jpg"
   name             : "Evan Gunderson"
   pronouns         : "he/him"
   bio              : "Quantitative Social & Data Scientist"
   location         : "New York City"
-  employer         : "City University of New York"
-  uri              : "https://www.linkedin.com/in/evan-gunderson/"
+  employer         : "CUNY Graduate Center"
+  uri              : # URL
   email            : "egunderson@gradcenter.cuny.edu" 
 
   # Academic websites
@@ -280,7 +280,7 @@ defaults:
     values:
       layout: single
       author_profile: true
-      share: true
+      share: false
       comment: true
   # _talks
   - scope:

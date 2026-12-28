@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC election map: 2024 president and 2025 mayor</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #191919; background: #fff; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 12px; }
+  .bar button { font: inherit; min-height: 40px; padding: 6px 12px; border: 1px solid #b9bec2; border-radius: 4px; background: #fff; color: #191919; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #191919; border-color: #191919; color: #fff; }
+  .bar button:focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  #key { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 12px 10px; min-height: 21px; }
+  #key span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; background: var(--c); vertical-align: -1px; }
+  #map { flex: 1; min-height: 240px; background: #f4f5f5; }
+  .leaflet-tooltip { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #191919; }
+  .leaflet-tooltip table { border-spacing: 0; }
+  .leaflet-tooltip td:last-child { text-align: right; padding-left: 14px; font-variant-numeric: tabular-nums; }
+  .leaflet-tooltip .head td { font-weight: 600; padding-top: 4px; }
+</style>
+</head>
+<body>
+<div class="bar" role="group" aria-label="Map view">
+  <button type="button" data-view="mayor" aria-pressed="true">2025 mayor</button>
+  <button type="button" data-view="president" aria-pressed="false">2024 president</button>
+  <button type="button" data-view="both" aria-pressed="false">Trump 2024 and Mamdani 2025</button>
+</div>
+<div id="key" aria-live="polite">Loading districts…</div>
+<div id="map"></div>
+<script src="leaflet.js"></script>
+<script src="topojson-client.min.js"></script>
+<script>
+const COLORS = {
+  Mamdani: '#257de0', Cuomo: '#f47230', Sliwa: '#00b894',
+  Harris: '#6a4ce2', Trump: '#ec4647',
+  both: '#0f4a96', other: '#d9dcde', none: '#eceeef'
+};
+
+// Winner of the 2024 two-party vote after it is moved onto 2025 boundaries.
+const president = d => d.low || d.t + d.h === 0 ? 'none' : d.t > d.h ? 'Trump' : 'Harris';
+const mayor = d => d.low ? 'none' : d.w;
+const both = d => d.low ? 'none' : d.w === 'Mamdani' && d.t > d.h ? 'both' : 'other';
+
+const VIEWS = {
+  mayor: { value: mayor, key: [['Mamdani'], ['Cuomo'], ['Sliwa'], ['none', 'Park or very few votes']] },
+  president: { value: president, key: [['Harris'], ['Trump'], ['none', 'Park, very few votes, or no 2024 data']] },
+  both: { value: both, key: [['both', 'Carried by Trump in 2024 and Mamdani in 2025'], ['other', 'All other districts'], ['none', 'Park or very few votes']] }
+};
+
+const map = L.map('map', { preferCanvas: true, minZoom: 9, zoomSnap: 0.25 });
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  maxZoom: 18,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+}).addTo(map);
+
+let layer, view = 'mayor';
+const style = f => ({
+  fillColor: COLORS[VIEWS[view].value(f.properties)],
+  fillOpacity: 0.8, color: '#fff', weight: 0.4
+});
+const n = v => Math.round(v).toLocaleString('en-US');
+const row = (name, v) => `<tr><td>${name}</td><td>${n(v)}</td></tr>`;
+const tip = l => {
+  const d = l.feature.properties;
+  return `<strong>Assembly district ${+d.id.slice(0, 2)}, election district ${+d.id.slice(2)}</strong>
+    <table><tr class="head"><td colspan="2">2025 mayor</td></tr>${row('Mamdani', d.m)}${row('Cuomo', d.c)}${row('Sliwa', d.s)}
+    <tr class="head"><td colspan="2">2024 president (estimated)</td></tr>${row('Harris', d.h)}${row('Trump', d.t)}</table>`;
+};
+
+function show(name) {
+  view = name;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === name));
+  const counts = {};
+  layer.eachLayer(l => { const k = VIEWS[view].value(l.feature.properties); counts[k] = (counts[k] || 0) + 1; });
+  const key = document.getElementById('key');
+  key.replaceChildren(...VIEWS[view].key.map(([k, label]) => {
+    const s = document.createElement('span');
+    s.style.setProperty('--c', COLORS[k]);
+    s.textContent = `${label || k}: ${n(counts[k] || 0)}`;
+    return s;
+  }));
+  layer.setStyle(style);
+}
+
+fetch('districts.json').then(r => {
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}).then(topo => {
+  layer = L.geoJSON(topojson.feature(topo, topo.objects.e), { style }).addTo(map);
+  layer.bindTooltip(tip, { sticky: true });
+  layer.on('mouseover', e => e.layer.setStyle({ weight: 2, color: '#191919' }).bringToFront());
+  layer.on('mouseout', e => layer.resetStyle(e.layer));
+  map.fitBounds(layer.getBounds(), { padding: [8, 8] });
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+  show('mayor');
+}).catch(() => { document.getElementById('key').textContent = 'The district data did not load. Try reloading the page.'; });
+</script>
+</body>
+</html>

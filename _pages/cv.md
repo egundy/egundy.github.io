@@ -1,63 +1,38 @@
 ---
-layout: archive
-title: "CV"
+layout: single
+title: "Resume"
 permalink: /cv/
 author_profile: true
 redirect_from:
   - /resume
 ---
 
-{% include base_path %}
+[Download as PDF](/files/evan_gunderson_resume.pdf){: .btn}
 
-Education
-======
-* M.S. in Quantitative Methods in the Social Sciences, 2027 (expected)
-* B.A. in Sociology & Political Science, University of Minnesota, 2024
+## Education
 
-Work experience
-======
-* Spring 2024: Academic Pages Collaborator
-  * GitHub University
-  * Duties includes: Updates and improvements to template
-  * Supervisor: The Users
+* **M.S. in Quantitative Methods in the Social Sciences**, CUNY Graduate Center. GPA 4.0. Expected January 2027.
+* **B.A. in Sociology and Political Science**, University of Minnesota Duluth. GPA 3.81. May 2024.
 
-* Fall 2015: Research Assistant
-  * GitHub University
-  * Duties included: Merging pull requests
-  * Supervisor: Professor Hub
+## Skills
 
-* Summer 2015: Research Assistant
-  * GitHub University
-  * Duties included: Tagging issues
-  * Supervisor: Professor Git
-  
-Skills
-======
-* Skill 1
-* Skill 2
-  * Sub-skill 2.1
-  * Sub-skill 2.2
-  * Sub-skill 2.3
-* Skill 3
+* **Tools:** Python (pandas, scikit-learn, statsmodels, NLTK, Selenium), R (tidyverse, ggplot2, fixest), Excel, SPSS, QGIS
+* **Methods:** Regression, difference-in-differences, random forests, clustering, cross-validation, survey weighting, missing-data imputation, topic modeling, web scraping, data visualization
 
-Publications
-======
-  <ul>{% for post in site.publications reversed %}
-    {% include archive-single-cv.html %}
-  {% endfor %}</ul>
-  
-Talks
-======
-  <ul>{% for post in site.talks reversed %}
-    {% include archive-single-talk-cv.html  %}
-  {% endfor %}</ul>
-  
-Teaching
-======
-  <ul>{% for post in site.teaching reversed %}
-    {% include archive-single-cv.html %}
-  {% endfor %}</ul>
-  
-Service and leadership
-======
-* Currently signed in to 43 different slack teams
+## Research experience
+
+**Research Collaborator**, University of Minnesota Duluth, August 2022 to May 2024
+
+* Modeled belief in the American Dream with logistic regression on nationally representative survey data, and co-authored the resulting article in *The Sociological Quarterly*.
+* Secured access to a private higher education dataset, merged it with federal data in Python, and analyzed 20 years of change in diversity language. Co-authored the article in *Sociological Forum*.
+* Built a Python scraper that collected more than 2,000 news articles, then used topic modeling and sentiment analysis to track shifts in how outlets framed diversity.
+
+## Leadership and additional experience
+
+* **Teaching Assistant**, Introduction to Sociology, University of Minnesota Duluth, fall 2022 and fall 2023
+* **Treasurer**, Criminology and Sociology Club, University of Minnesota Duluth, August 2022 to May 2024
+* **Volunteer Restorative Justice Circle Member**, Men as Peacemakers, June to August 2023
+* Invited peer reviewer, *Sociological Forum*
+* Robert Franz Sociology Scholarship, and Dean's List
+
+See also my [projects](/portfolio/), [publications](/publications/), and [talks](/talks/).

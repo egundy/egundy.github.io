@@ -1,0 +1,14 @@
+{% include base_path %}
+{% assign projects = site.portfolio | sort: "order" %}
+<div class="projects">
+{% for project in projects limit: include.limit %}
+  <article class="project">
+    {% if project.image %}<a href="{{ base_path }}{{ project.url }}" tabindex="-1" aria-hidden="true"><img src="{{ base_path }}/images/projects/{{ project.image }}" alt="" loading="lazy"></a>{% endif %}
+    <div class="project__text">
+      <h3><a href="{{ base_path }}{{ project.url }}">{{ project.title }}</a></h3>
+      <p>{{ project.excerpt | strip_html }}</p>
+      <p class="project__tools">{{ project.tools }}</p>
+    </div>
+  </article>
+{% endfor %}
+</div>

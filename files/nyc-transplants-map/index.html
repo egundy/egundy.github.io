@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where New York's transplants were born, 1970 to 2024</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #191919; background: #fff; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px 0; }
+  .views { display: flex; gap: 6px; }
+  button, select { font: inherit; min-height: 40px; padding: 6px 12px; border: 1px solid #b9bec2; border-radius: 4px; background: #fff; color: #191919; cursor: pointer; }
+  button[aria-pressed="true"] { background: #191919; border-color: #191919; color: #fff; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  .time { display: flex; flex: 1 1 260px; gap: 10px; align-items: center; }
+  .time input { flex: 1; min-width: 100px; height: 40px; margin: 0; accent-color: #257de0; }
+  .time output { font-size: 20px; min-width: 48px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #play { min-width: 74px; }
+  #summary { margin: 0; padding: 8px 12px; min-height: 21px; }
+  main { flex: 1; display: flex; min-height: 0; border-top: 1px solid #e3e6e8; }
+  #map { flex: 1; min-width: 0; background: #f4f5f5; }
+  aside { width: 226px; overflow-y: auto; padding: 8px 12px; border-left: 1px solid #e3e6e8; box-sizing: border-box; }
+  aside h2 { margin: 0 0 4px; font-size: 14px; }
+  ol { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+  li i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+  li span:last-child { font-variant-numeric: tabular-nums; }
+  #key { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 8px 12px; border-top: 1px solid #e3e6e8; font-size: 13px; }
+  #key span.dot::before { width: 6px; height: 6px; border-radius: 50%; vertical-align: 2px; }
+  #key span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 2px; background: var(--c); vertical-align: -1px; }
+  .leaflet-tooltip { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #191919; width: max-content; max-width: 210px; white-space: normal; }
+  [hidden] { display: none !important; }
+  @media (max-width: 620px) {
+    .bar { gap: 6px 8px; }
+    .views { flex: 1 1 100%; }
+    .views button { flex: 1 1 auto; padding: 6px 8px; white-space: nowrap; }
+    .time { flex-basis: 100%; }
+    .leaflet-tooltip { max-width: 140px; }
+    #summary { font-size: 14px; min-height: 78px; }
+    label { flex: 1 1 0; min-width: 0; font-size: 13px; }
+    #measure-label { order: -1; flex: 1 1 100%; }
+    .views { order: -2; }
+    #group { flex-grow: 1.4; }
+    select { flex: 1; min-width: 0; width: 0; padding: 6px 4px; }
+    main { flex-direction: column; }
+    aside { width: auto; max-height: 128px; border-left: 0; border-top: 1px solid #e3e6e8; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="views" role="group" aria-label="Map">
+    <button type="button" data-view="flow" aria-pressed="true">Flows</button>
+    <button type="button" data-view="from" aria-pressed="false">Birth states</button>
+    <button type="button" data-view="live" aria-pressed="false">Neighborhoods</button>
+  </div>
+  <label id="city-label">City <select id="city"></select></label>
+  <label id="measure-label">Lines show <select id="measure"><option value="born">State of birth</option><option value="moved">Recent moves</option></select></label>
+  <label>Group <select id="group"></select></label>
+  <div class="time" id="time">
+    <button type="button" id="play">Play</button>
+    <input type="range" id="year" min="0" step="1" aria-label="Year">
+    <output id="year-text" for="year"></output>
+  </div>
+</div>
+<p id="summary" aria-live="polite">Loading the map…</p>
+<main>
+  <div id="map"></div>
+  <aside tabindex="0" aria-labelledby="list-title"><h2 id="list-title"></h2><ol id="list"></ol></aside>
+</main>
+<div id="key"></div>
+<script src="leaflet.js"></script>
+<script src="topojson-client.min.js"></script>
+<script>
+const GROUPS = { all: 'Everyone', white: 'White', black: 'Black', hispanic: 'Hispanic', asian: 'Asian', whiteba: 'White college graduates' };
+const PEOPLE = { all: 'transplants', white: 'white transplants', black: 'Black transplants', hispanic: 'Hispanic transplants', asian: 'Asian transplants', whiteba: 'white college-educated transplants' };
+const RESIDENTS = { all: 'residents', white: 'white residents', black: 'Black residents', hispanic: 'Hispanic residents', asian: 'Asian residents' };
+const CITIES = { 'New York': '36', 'Los Angeles': '06', 'Chicago': '17', 'Boston': '25', 'Philadelphia': '42' };
+const PLACES = { 'New York': 'New York City', 'Los Angeles': 'Los Angeles County', 'Chicago': 'Cook County (Chicago)', 'Boston': 'Suffolk County (Boston)', 'Philadelphia': 'Philadelphia' };
+const RAMP = ['#cce3fd', '#9dc8f7', '#6aabf1', '#2370cd', '#1757ac', '#0e3d7e'];
+const CUTS = { from: [1, 2, 4, 8, 12], live: [5, 10, 15, 25, 35] };
+// Where each city sits on the projected state map, which is 975 units wide.
+const CITY_POINT = { 'New York': [870.6, 215.4], 'Los Angeles': [86.7, 363.1], 'Chicago': [637.9, 226.8], 'Boston': [908.7, 167.3], 'Philadelphia': [854.2, 236.7] };
+const REGIONS = [
+  ['South', '#e0620d', '01 05 10 11 12 13 21 22 24 28 37 40 45 47 48 51 54'],
+  ['Northeast', '#2370cd', '09 23 25 33 34 36 42 44 50'],
+  ['Midwest', '#0f9b8e', '17 18 19 20 26 27 29 31 38 39 46 55'],
+  ['West', '#a03a8f', '02 04 06 08 15 16 30 32 35 41 49 53 56']
+];
+const REGION = Object.fromEntries(REGIONS.flatMap(r => r[2].split(' ').map(id => [id, r])));
+const ADULTS = { all: 'adults', white: 'white adults', black: 'Black adults', hispanic: 'Hispanic adults', asian: 'Asian adults', whiteba: 'white college graduates' };
+const MAX_WIDTH = 30, LOOP = 7000, FLOW_LAND = '#e3e5e6';
+const EMPTY = '#e3e5e6', HOME = '#8b9196';
+
+const $ = id => document.getElementById(id);
+const pct = v => v < 1 ? 'under 1%' : `${v.toFixed(v < 10 ? 1 : 0)}%`;
+const and = a => a.length > 2 ? `${a.slice(0, -1).join(', ')}, and ${a[a.length - 1]}` : a.join(' and ');
+const color = (v, cuts) => v == null ? EMPTY : RAMP[cuts.filter(c => v >= c).length];
+const state = { view: 'flow', measure: 'born', city: 'New York', group: 'all', year: '2024' };
+let origins, moves, states, districts, map, layer, timer, flows = {}, hovered = null;
+
+// Recent moves are only available for New York.
+const moving = () => state.view === 'flow' && state.measure === 'moved';
+const city = () => moving() ? 'New York' : state.city;
+const source = () => (moving() ? moves : origins)[city()];
+const years = () => Object.keys(source()[state.group] || {});
+const current = () => source()[state.group][state.year];
+const span = text => text.replace('-', '–');
+
+function valueOf(f) {
+  if (state.view === 'live') return f.properties[state.group];
+  const v = current().states[f.id];
+  return v === undefined ? null : v;
+}
+
+function fill(f) {
+  if (state.view === 'flow') return f.id === CITIES[city()] ? '#cfd3d6' : FLOW_LAND;
+  if (state.view === 'from' && f.id === CITIES[city()]) return HOME;
+  return color(valueOf(f), CUTS[state.view]);
+}
+
+function round(n) {
+  const unit = moving() ? 100 : 1000;
+  return n < unit ? `under ${unit.toLocaleString('en-US')}` : (Math.round(n / unit) * unit).toLocaleString('en-US');
+}
+const people = (id, d = current()) => (d.states[id] || 0) / 100 * d.total;
+
+function tip(l) {
+  const f = l.feature, p = f.properties, v = valueOf(f), box = document.createElement('div'), name = document.createElement('strong');
+  name.textContent = p.name;
+  let text;
+  if (state.view === 'live') {
+    text = !p.residential ? 'Park, airport, or few residents' : v == null ? `Too few ${RESIDENTS[state.group]} to estimate`
+      : `${pct(v)} of ${RESIDENTS[state.group]} were born in another state` + (p[state.group + '_rough'] ? ' (rough estimate)' : '');
+  } else if (state.view === 'flow' && v != null && f.id !== CITIES[city()]) {
+    const n = round(people(f.id));
+    text = !moving() ? `${n} ${PEOPLE[state.group]} in ${state.year} (${pct(v)})`
+      : current().years === 5 ? `${n} moved to New York in the five years before ${state.year} (${pct(v)})`
+        : `${n} a year moved to New York, ${span(state.year)} (${pct(v)})`;
+  } else if (f.id === CITIES[city()]) text = 'Home state, not counted as transplants';
+  else text = v == null ? 'Too few people in the sample to estimate' : `${pct(v)} of ${PEOPLE[state.group]} in ${state.year}`;
+  box.append(name, document.createElement('br'), text);
+  return box;
+}
+
+function list(title, rows, show = pct) {
+  $('list-title').textContent = title;
+  $('list').replaceChildren(...rows.map(([name, v, dot]) => {
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = name; b.textContent = show(v);
+    if (dot) { const i = document.createElement('i'); i.style.setProperty('--c', dot); a.prepend(i); }
+    li.append(a, b); return li;
+  }));
+}
+
+function options(select, items, chosen) {
+  select.replaceChildren(...items.map(([value, text]) => new Option(text, value, false, value === chosen)));
+}
+
+// Make the controls match the data: small groups are not available in every city or year.
+function syncControls() {
+  const from = state.view !== 'live';
+  const groups = Object.keys(GROUPS).filter(g => from ? source()[g] : g !== 'whiteba');
+  if (!groups.includes(state.group)) state.group = 'all';
+  options($('group'), groups.map(g => [g, GROUPS[g]]), state.group);
+  $('time').hidden = !from;
+  $('city-label').hidden = !from || moving();
+  $('measure-label').hidden = state.view !== 'flow';
+  if (!from) return;
+  const ys = years();
+  if (!ys.includes(state.year)) state.year = ys.reduce((a, b) => Math.abs(parseInt(b) - parseInt(state.year)) <= Math.abs(parseInt(a) - parseInt(state.year)) ? b : a);
+  $('year').max = ys.length - 1;
+  $('year').value = ys.indexOf(state.year);
+  $('time').hidden = ys.length < 2;
+}
+
+function draw() {
+  if (state.view === 'flow') return drawFlows();
+  layer.setStyle(f => ({ fillColor: fill(f), fillOpacity: 1, color: '#fff', weight: 0.8 }));
+  const cuts = CUTS[state.view], key = cuts.map((c, i) => [RAMP[i], i ? `${cuts[i - 1]}–${c}%` : `Under ${c}%`]);
+  key.push([RAMP[5], `${cuts[4]}% or more`]);
+  if (state.view === 'from') {
+    const d = current(), names = Object.fromEntries(states.features.map(f => [f.id, f.properties.name]));
+    const rows = Object.entries(d.states).filter(([id, v]) => v != null && names[id]).sort((a, b) => b[1] - a[1]).map(([id, v]) => [names[id], v]);
+    $('year-text').textContent = state.year;
+    $('year').setAttribute('aria-valuetext', state.year);
+    $('summary').textContent = `${PLACES[state.city]} had about ${d.total.toLocaleString('en-US')} ${PEOPLE[state.group]} in ${state.year}. The most common birth states were ${and(rows.slice(0, 3).map(r => r[0]))}.`;
+    list('Born in', rows);
+    key.push([HOME, 'Home state'], [EMPTY, 'Too few to estimate']);
+  } else {
+    const rows = districts.features.map(f => [f.properties.name, valueOf(f)]).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
+    $('summary').textContent = `Share of ${RESIDENTS[state.group]} of all ages who were born in another state, 2020 to 2024. It is highest in ${rows[0][0]}, at ${pct(rows[0][1])}.`;
+    list('Community district', rows);
+    key.push([EMPTY, 'Park or too few to estimate']);
+  }
+  $('key').replaceChildren(...key.map(([c, text]) => {
+    const s = document.createElement('span'); s.style.setProperty('--c', c); s.textContent = text; return s;
+  }));
+}
+
+// Area centroid of a state's largest polygon, in map units.
+function centroid(f) {
+  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+  let best = [0, 0, 0];
+  for (const [ring] of polys) {
+    let a = 0, x = 0, y = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [x0, y0] = ring[i], [x1, y1] = ring[i + 1], k = x0 * y1 - x1 * y0;
+      a += k; x += (x0 + x1) * k; y += (y0 + y1) * k;
+    }
+    if (Math.abs(a) > Math.abs(best[2])) best = [x / (3 * a), y / (3 * a), a];
+  }
+  return best;
+}
+
+// A curve that bows upward, as map points and the direction across the curve at each point.
+const STEPS = 36;
+function arc([x0, y0], [x1, y1]) {
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 - Math.hypot(x1 - x0, y1 - y0) * 0.22;
+  return Array.from({ length: STEPS + 1 }, (_, i) => {
+    const t = i / STEPS, u = 1 - t;
+    const dx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * t * (y1 - cy), len = Math.hypot(dx, dy) || 1;
+    return { x: u * u * x0 + 2 * u * t * cx + t * t * x1, y: u * u * y0 + 2 * u * t * cy + t * t * y1, nx: -dy / len, ny: dx / len };
+  });
+}
+
+// Funnels start at full width in the birth state and narrow toward the city.
+const taper = t => 0.16 + 0.84 * (1 - t) ** 1.6;
+const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join()},${a})`;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let canvas, scale = { most: 1, unit: 1000 };
+
+// The canvas sits in its own pane above the states, so highlighting a state cannot cover it.
+function addFlows() {
+  map.createPane('flows').style.cssText = 'z-index: 450; pointer-events: none';
+  canvas = map.getPane('flows').appendChild(document.createElement('canvas'));
+  flows = {};
+  for (const f of states.features) {
+    if (f.id === CITIES[city()] || !REGION[f.id]) continue;
+    flows[f.id] = { path: arc(centroid(f), CITY_POINT[city()]), color: REGION[f.id][1], shown: 0, target: 0, dots: [] };
+  }
+}
+
+function paint(now) {
+  requestAnimationFrame(paint);
+  if (state.view !== 'flow' || !canvas || !canvas.isConnected) return;
+  const { x: w, y: h } = map.getSize(), ratio = window.devicePixelRatio || 1, c = canvas.getContext('2d');
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+    canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+    canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+  }
+  L.DomUtil.setPosition(canvas, map.containerPointToLayerPoint([0, 0]));
+  c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  c.clearRect(0, 0, w, h);
+  const o = map.latLngToContainerPoint([0, 0]), k = (map.latLngToContainerPoint([0, 1000]).x - o.x) / 1000;
+  const wide = MAX_WIDTH * Math.min(1, w / 600), radius = w < 450 ? 1.1 : 1.5;
+  const all = Object.entries(flows).sort((a, b) => b[1].shown - a[1].shown);
+  for (const [id, f] of all) {
+    f.shown = still.matches ? f.target : f.shown + (f.target - f.shown) * 0.09;
+    f.half = f.shown / scale.most * wide / 2;
+    f.fade = hovered && hovered !== id && flows[hovered] ? 0.2 : 1;
+    f.at = f.path.map(p => ({ x: o.x + p.x * k, y: o.y + p.y * k, nx: p.nx, ny: p.ny }));
+    if (f.half < 0.05) continue;
+    const a = f.at[0], z = f.at[STEPS], side = s => f.at.map((p, i) => [p.x + s * p.nx * Math.max(0.35, f.half * taper(i / STEPS)), p.y + s * p.ny * Math.max(0.35, f.half * taper(i / STEPS))]);
+    const fill = c.createLinearGradient(a.x, a.y, z.x, z.y);
+    fill.addColorStop(0, rgba(f.color, 0.14 * f.fade)); fill.addColorStop(0.5, rgba(f.color, 0.34 * f.fade)); fill.addColorStop(1, rgba(f.color, 0.6 * f.fade));
+    c.fillStyle = fill;
+    c.beginPath();
+    side(1).forEach(p => c.lineTo(...p));
+    side(-1).reverse().forEach(p => c.lineTo(...p));
+    const angle = Math.atan2(-a.ny, -a.nx);
+    c.arc(a.x, a.y, Math.max(0.35, f.half), angle, angle - Math.PI, true);
+    c.fill();
+  }
+  // Each dot makes one trip per loop, so the number of dots matches the number of people.
+  const time = still.matches ? 0 : now / LOOP;
+  for (const [, f] of all) {
+    const n = Math.round(f.shown / scale.unit);
+    while (f.dots.length < n) f.dots.push([Math.random(), Math.random() * 1.7 - 0.85]);
+    c.fillStyle = rgba(f.color, 0.95 * f.fade);
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const t = (f.dots[i][0] + time) % 1, j = Math.min(STEPS - 1, Math.floor(t * STEPS)), part = t * STEPS - j, p = f.at[j], q = f.at[j + 1];
+      const off = f.dots[i][1] * f.half * taper(t), x = p.x + (q.x - p.x) * part + p.nx * off, y = p.y + (q.y - p.y) * part + p.ny * off;
+      c.moveTo(x + radius, y); c.arc(x, y, radius, 0, 7);
+    }
+    c.fill();
+  }
+  const [x, y] = CITY_POINT[city()].map((v, i) => (i ? o.y : o.x) + v * k);
+  c.beginPath(); c.arc(x, y, 5, 0, 7); c.fillStyle = '#191919'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+}
+
+function drawFlows() {
+  layer.setStyle(f => ({ fillColor: fill(f), fillOpacity: 1, color: '#fff', weight: 0.8 }));
+  const d = current();
+  // One scale for every year, so a thinner funnel means fewer people. Five-year and one-year moves get separate scales.
+  const alike = Object.values(source()[state.group]).filter(y => y.years === d.years);
+  scale = {
+    most: Math.max(...alike.flatMap(y => Object.keys(flows).map(id => people(id, y)))),
+    unit: [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(u => Math.max(...alike.map(y => y.total)) / u <= 1000) || 10000
+  };
+  const rows = [], region = {};
+  for (const [id, f] of Object.entries(flows)) {
+    f.target = people(id, d);
+    if (f.target) rows.push([states.features.find(x => x.id === id).properties.name, f.target, f.color]);
+    region[REGION[id][0]] = (region[REGION[id][0]] || 0) + f.target / d.total * 100;
+  }
+  rows.sort((a, b) => b[1] - a[1]);
+  const [top, share] = Object.entries(region).sort((a, b) => b[1] - a[1])[0], total = d.total.toLocaleString('en-US');
+  const leaders = `The top states were ${and(rows.slice(0, 3).map(r => r[0]))}.`;
+  $('year-text').textContent = span(state.year);
+  $('year').setAttribute('aria-valuetext', state.year);
+  $('summary').textContent = !moving() ? `${PLACES[state.city]} had about ${total} ${PEOPLE[state.group]} in ${state.year}. More were born in the ${top} than in any other region (${pct(share)}). The top birth state was ${rows[0][0]}.`
+    : d.years === 5 ? `In ${state.year}, about ${total} ${ADULTS[state.group]} in New York City had lived in another state five years earlier. ${leaders}`
+      : `From ${state.year.replace('-', ' to ')}, about ${total} ${ADULTS[state.group]} a year moved to New York City from another state. ${leaders}`;
+  list(moving() ? 'Moved from' : 'Born in', rows, round);
+  $('key').replaceChildren(...[...REGIONS, [`Each dot is ${scale.unit.toLocaleString('en-US')} people`, '#191919', '', 'dot']].map(([name, c, , kind]) => {
+    const s = document.createElement('span'); s.className = kind || ''; s.style.setProperty('--c', c); s.textContent = name; return s;
+  }));
+}
+
+// The state map is already projected, with Alaska and Hawaii moved in, so it uses plain x and y.
+function fit() { map.invalidateSize({ pan: false }); map.fitBounds(layer.getBounds(), { padding: [10, 10], animate: false }); }
+function buildMap() {
+  if (map) map.remove();
+  hovered = null;
+  const from = state.view !== 'live';
+  map = L.map('map', { crs: from ? L.CRS.Simple : L.CRS.EPSG3857, minZoom: from ? -5 : 8, zoomAnimation: false, zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false, attributionControl: false, zoomControl: false });
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  layer = L.geoJSON(from ? states : districts, from ? { coordsToLatLng: c => L.latLng(-c[1], c[0]) } : {}).addTo(map);
+  layer.bindTooltip(tip, { sticky: true });
+  layer.on('mouseover', e => { hovered = e.layer.feature.id; e.layer.setStyle({ weight: 2, color: '#191919' }).bringToFront(); });
+  layer.on('mouseout', e => { hovered = null; e.layer.setStyle({ weight: 0.8, color: '#fff' }); });
+  fit();
+  if (state.view !== 'flow') return;
+  addFlows();
+  // Zoom toward the city, where the short lines are.
+  const zoom = by => map.setZoomAround([-CITY_POINT[city()][1], CITY_POINT[city()][0]], map.getZoom() + by);
+  map.zoomIn = (by = 0.5) => zoom(by);
+  map.zoomOut = (by = 0.5) => zoom(-by);
+}
+
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+function setYear(i) { state.year = years()[i]; $('year').value = i; draw(); }
+
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  const last = years().length - 1;
+  if (+$('year').value === last) setYear(0);
+  $('play').textContent = 'Pause';
+  timer = setInterval(() => { const i = +$('year').value; if (i >= last) return stop(); setYear(i + 1); if (i + 1 === last) stop(); }, 1600);
+});
+$('year').addEventListener('input', e => { stop(); setYear(+e.target.value); });
+$('city').addEventListener('change', e => { stop(); state.city = e.target.value; syncControls(); if (state.view === 'flow') buildMap(); draw(); });
+$('measure').addEventListener('change', e => { stop(); state.measure = e.target.value; syncControls(); buildMap(); draw(); });
+$('group').addEventListener('change', e => { stop(); state.group = e.target.value; syncControls(); draw(); });
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.view === state.view) return;
+  stop();
+  state.view = b.dataset.view;
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  syncControls(); buildMap(); draw();
+}));
+
+const load = file => fetch(file).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+Promise.all([load('origins.json'), load('states.json'), load('districts.json'), load('moves.json')]).then(([o, s, d, m]) => {
+  origins = o;
+  moves = m;
+  states = topojson.feature(s, s.objects.states);
+  districts = topojson.feature(d, d.objects.d);
+  options($('city'), Object.keys(CITIES).map(c => [c, c]), state.city);
+  syncControls(); buildMap(); draw();
+  requestAnimationFrame(paint);
+  new ResizeObserver(() => { fit(); if (state.view === 'flow') drawFlows(); }).observe($('map'));
+}).catch(() => { $('summary').textContent = 'The map data did not load. Try reloading the page.'; });
+</script>
+</body>
+</html>

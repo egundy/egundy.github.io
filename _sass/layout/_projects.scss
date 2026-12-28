@@ -1,0 +1,91 @@
+/* ==========================================================================
+   PROJECT CARDS AND FIGURES
+   ========================================================================== */
+
+.projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 1.5em;
+  margin: 1em 0 2em;
+}
+
+.project {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--global-border-color);
+  border-radius: $border-radius;
+  overflow: hidden;
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    padding: 8px;
+    background: #fff;
+    border-bottom: 1px solid var(--global-border-color);
+  }
+
+  h3 {
+    margin: 0 0 0.4em;
+    font-size: 1.05em;
+    line-height: 1.3;
+  }
+
+  p {
+    margin: 0 0 0.6em;
+    font-size: 0.85em;
+    line-height: 1.5;
+  }
+}
+
+.page__content .btn {
+  text-decoration: none;
+}
+
+.project__text {
+  padding: 1em 1em 0.6em;
+}
+
+.project__tools {
+  color: var(--global-fig-caption-color);
+}
+
+.page__content figure.chart {
+  display: block;
+  margin: 1.5em 0;
+
+  img {
+    width: 100%;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid var(--global-border-color);
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 620px;
+    max-height: 85vh;
+    border: 1px solid var(--global-border-color);
+  }
+
+  &.chart--odds iframe {
+    height: 580px;
+    max-height: none;
+
+    @media (max-width: 600px) {
+      height: 830px;
+    }
+  }
+
+  &.chart--tall iframe {
+    height: 680px;
+    max-height: 90vh;
+  }
+
+  figcaption {
+    margin-top: 0.5em;
+    font-family: inherit;
+  }
+}

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Are you a transplant?</title>
+<style>
+  body { margin: 0; padding: 14px; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #191919; background: #fff; }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; }
+  label { display: block; font-size: 14px; font-weight: 600; }
+  select, input { display: block; box-sizing: border-box; width: 100%; height: 40px; margin: 4px 0 0; font: inherit; font-weight: 400; }
+  select { padding: 6px 8px; border: 1px solid #b9bec2; border-radius: 4px; background: #fff; color: #191919; }
+  input { accent-color: #257de0; }
+  :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
+  #answer { margin: 18px 0 12px; font-size: 19px; line-height: 1.35; font-weight: 600; min-height: 52px; }
+  #home { margin: 0 0 12px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 74px; gap: 10px; align-items: center; margin: 8px 0; }
+  .row b { font-variant-numeric: tabular-nums; text-align: right; }
+  .track { position: relative; height: 20px; background: #f0f1f2; }
+  .fill { height: 100%; border-radius: 0 4px 4px 0; background: #8b9196; transition: width .3s; }
+  .main .fill { background: #257de0; }
+  .track i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #191919; }
+  p.note { margin: 10px 0 0; font-size: 13px; color: #55595c; }
+  p.note i { display: inline-block; width: 2px; height: 13px; margin-right: 5px; background: #191919; vertical-align: -2px; }
+  @media (max-width: 480px) { form { grid-template-columns: 1fr 1fr; } .row { grid-template-columns: 104px 1fr 66px; gap: 8px; font-size: 14px; } #answer { font-size: 17px; min-height: 70px; } }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+</style>
+</head>
+<body>
+<form id="form">
+  <label>Age: <output id="age-text">30</output><input type="range" name="age" min="25" max="85" value="30"></label>
+  <label>Education<select name="school">
+    <option value="hs">High school or less</option><option value="somecollege">Some college</option>
+    <option value="ba" selected>Bachelor's degree</option><option value="grad">Graduate study</option></select></label>
+  <label>Borough<select name="borough">
+    <option value="bronx">Bronx</option><option value="brooklyn" selected>Brooklyn</option><option value="manhattan">Manhattan</option>
+    <option value="queens">Queens</option><option value="statenisland">Staten Island</option></select></label>
+  <label>Home<select name="home"><option value="rent">Rent</option><option value="own">Own</option></select></label>
+  <label>Race or ethnicity<select name="race">
+    <option value="">Rather not say</option><option value="asian">Asian</option><option value="black">Black</option>
+    <option value="hispanic">Hispanic</option><option value="white">White</option><option value="other">Another or multiracial</option></select></label>
+  <label>Household income<select name="income">
+    <option value="">Rather not say</option><option value="under50">Under $50,000</option><option value="50to100">$50,000 to $99,999</option>
+    <option value="100to150">$100,000 to $149,999</option><option value="150to250">$150,000 to $249,999</option><option value="over250">$250,000 or more</option></select></label>
+  <label>Gender<select name="sex">
+    <option value="">Rather not say</option><option value="woman">Woman</option><option value="man">Man</option></select></label>
+  <label>Home state<select name="state"><option value="">Skip</option></select></label>
+</form>
+<p id="answer" aria-live="polite">Loading the model…</p>
+<p id="home" hidden></p>
+<p class="note">Where people like you were born:</p>
+<div id="bars"></div>
+<p class="note"><i></i>Average for all New Yorkers 25 and older.</p>
+<p class="note" id="sample"></p>
+<p class="note">Your answers stay in your browser. Nothing is sent or saved.</p>
+<script>
+const LABELS = ['New York State', 'Another state', 'Abroad or a U.S. territory'];
+const $ = id => document.getElementById(id);
+const pct = v => v < 0.01 ? 'under 1%' : `${Math.round(v * 100)}%`;
+const share = v => v < 0.01 ? 'under 1%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : pct(v);
+let model;
+
+const STATES = { '01': 'Alabama', '02': 'Alaska', '04': 'Arizona', '05': 'Arkansas', '06': 'California', '08': 'Colorado', '09': 'Connecticut', '10': 'Delaware', '11': 'District of Columbia', '12': 'Florida', '13': 'Georgia', '15': 'Hawaii', '16': 'Idaho', '17': 'Illinois', '18': 'Indiana', '19': 'Iowa', '20': 'Kansas', '21': 'Kentucky', '22': 'Louisiana', '23': 'Maine', '24': 'Maryland', '25': 'Massachusetts', '26': 'Michigan', '27': 'Minnesota', '28': 'Mississippi', '29': 'Missouri', '30': 'Montana', '31': 'Nebraska', '32': 'Nevada', '33': 'New Hampshire', '34': 'New Jersey', '35': 'New Mexico', '36': 'New York', '37': 'North Carolina', '38': 'North Dakota', '39': 'Ohio', '40': 'Oklahoma', '41': 'Oregon', '42': 'Pennsylvania', '44': 'Rhode Island', '45': 'South Carolina', '46': 'South Dakota', '47': 'Tennessee', '48': 'Texas', '49': 'Utah', '50': 'Vermont', '51': 'Virginia', '53': 'Washington', '54': 'West Virginia', '55': 'Wisconsin', '56': 'Wyoming' };
+
+// The answers as numbers, named as in build_model.py.
+function terms(a) {
+  const age = Math.min(85, Math.max(25, a.age)), f = { age: (age - 50) / 10 };
+  for (const k of ['school', 'borough', 'home', 'race', 'income', 'sex']) if (a[k]) f[a[k]] = 1;
+  for (const k of model.knots) f['age' + k] = Math.max(0, age - k) / 10;
+  return f;
+}
+
+// Multinomial logistic regression. A coefficient named "a:b" applies to a times b.
+function chances(m, f, start) {
+  const odds = [...start];
+  for (const [name, b] of Object.entries(m.coef)) {
+    const x = name.split(':').reduce((p, n) => p * (f[n] || 0), 1);
+    if (x) for (let i = 0; i < b.length; i++) odds[odds.length - b.length + i] += b[i] * x;
+  }
+  const e = odds.map(Math.exp), sum = e.reduce((p, v) => p + v);
+  return e.map(v => v / sum);
+}
+
+function predict(a) {
+  if (!a.sex) {    // no answer: halfway between the results for women and men
+    const w = predict({ ...a, sex: 'woman' }), m = predict({ ...a, sex: 'man' });
+    return w.map((v, i) => (v + m[i]) / 2);
+  }
+  const m = model.models[[a.race && 'race', a.income && 'income'].filter(Boolean).join('+') || 'none'];
+  return chances(m, terms(a), [0, ...m.intercept]);
+}
+
+// Among transplants with these answers, the share born in each state. A skipped answer is averaged over.
+function homeShares(a) {
+  const skipped = ['race', 'income', 'sex'].find(k => !a[k]), h = model.home;
+  if (!skipped) return chances(h, terms(a), h.intercept);
+  return Object.entries(h.mix[skipped]).reduce((sum, [level, w]) => {
+    const p = homeShares({ ...a, [skipped]: level });
+    return p.map((v, i) => v * w + (sum[i] || 0));
+  }, []);
+}
+
+function sampled(a) {
+  const { levels, counts } = model.sampled, band = levels[0].filter(b => a.age >= b).pop();
+  const wanted = [band, a.race, a.school, a.borough, a.home, a.income, a.sex];
+  const spots = levels.map((level, i) => wanted[i] ? [level.indexOf(wanted[i])] : level.map((_, j) => j));
+  return spots.reduce((at, spot, i) => at.flatMap(n => spot.map(j => n * levels[i].length + j)), [0]).reduce((n, i) => n + counts[i], 0);
+}
+
+function homeText(a) {
+  const name = (a.state === '11' ? 'the ' : '') + STATES[a.state], h = model.home, i = h.states.indexOf(a.state);
+  if (a.state === '36') return 'You were born in New York State, so you don\'t count as a transplant here.';
+  if (i < 0) return `You're a transplant. Too few people born in ${name} are in the data to say more about them.`;
+  const people = Math.round(h.average[i] * h.people / 1000) * 1000;
+  return `You're a transplant, one of about ${people.toLocaleString('en-US')} New Yorkers 25 and older born in ${name}. That's ${share(homeShares(a)[i])} of transplants like you, and ${share(h.average[i])} of all transplants.`;
+}
+
+function show() {
+  const a = Object.fromEntries(new FormData($('form'))); a.age = +a.age;
+  $('age-text').textContent = a.age === 85 ? '85 or older' : a.age;
+  const p = predict(a), ratio = p[1] / model.average[1];
+  const than = ratio > 1.15 ? 'above' : ratio < 0.85 ? 'below' : 'close to';
+  $('answer').textContent = `Among New Yorkers like you, about ${pct(p[1])} are transplants, ${than} the average of ${pct(model.average[1])}.`;
+  document.querySelectorAll('.row').forEach((row, i) => {
+    row.querySelector('.fill').style.width = `${p[i] * 100}%`;
+    row.querySelector('b').textContent = pct(p[i]);
+  });
+  $('home').hidden = !a.state;
+  $('home').textContent = a.state ? homeText(a) : '';
+  const n = sampled(a);
+  $('sample').textContent = n < 50 ? `Rough guess: ${n ? `only ${n}` : 'no'} people in the data share your answers and age group, so the model is leaning on people who are only partly like you.`
+    : `${n.toLocaleString('en-US')} people in the data share your answers and age group.`;
+}
+
+fetch('model.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(m => {
+  model = m;
+  $('bars').replaceChildren(...LABELS.map((text, i) => {
+    const row = document.createElement('div'); row.className = i === 1 ? 'row main' : 'row';
+    row.innerHTML = '<span></span><div class="track"><div class="fill"></div><i></i></div><b></b>';
+    row.firstChild.textContent = text;
+    row.querySelector('i').style.left = `${m.average[i] * 100}%`;
+    return row;
+  }));
+  $('form').elements.state.append(...Object.entries(STATES).sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => new Option(name, id)));
+  $('form').addEventListener('input', show);
+  $('form').addEventListener('submit', e => e.preventDefault());
+  show();
+}).catch(() => { $('answer').textContent = 'The model did not load. Try reloading the page.'; });
+</script>
+</body>
+</html>
