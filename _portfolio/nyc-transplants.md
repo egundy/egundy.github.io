@@ -9,7 +9,7 @@ collection: portfolio
 
 **About one in seven New York City adults was born in another state, slightly fewer than in 1970.**
 
-New Yorkers like to complain that the city is filling up with people from somewhere else in the country. I used census records on about 4.9 million people to check whether that is new, how New York compares with Los Angeles, Chicago, Boston, and Philadelphia, and where the transplants are coming from.
+New Yorkers like to complain that the city is filling up with people from somewhere else in the country, referred to as "transplants." The stereotypical image of a transplant is that of the white college graduate. To see if these observations line up with the data, I used census records on about 4.9 million people to check whether this phenomenon is new, how New York compares with Los Angeles, Chicago, Boston, and Philadelphia, and where the transplants are coming from.
 
 <figure class="chart chart--tall">
   <iframe src="/files/nyc-transplants-map/" title="Interactive maps of where transplants were born and which New York City neighborhoods they live in" loading="lazy"></iframe>
@@ -25,7 +25,7 @@ New Yorkers like to complain that the city is filling up with people from somewh
 
 * **The share of New Yorkers who are transplants is not new, but there is a recent rise.** It fell to 12.4% in 2005 and was back to 14.9% by 2024. Much of the rise since 2000 comes from people born in nearby states.
 * **New York has fewer transplants than the other four cities.** It had the lowest share in every year I looked at, though it was about even with Boston in 1970 and Los Angeles in 2024.
-* **The characteristics of transplants have changed.** In 1970, 48% of the city's transplants were Black, and more than half were born in the South. By 2024, 61% were white and 16% were Black. The most common birth state went from South Carolina to New Jersey, and the number born in California grew from about 8,000 to about 95,000.
+* **The demographic characteristics of transplants have changed.** In 1970, 48% of the city's transplants were Black, and more than half were born in the South. By 2024, 61% were white and 16% were Black. The most common birth state went from South Carolina to New Jersey, and the number born in California grew from about 8,000 to about 95,000.
 * **The stereotypical transplant is recent.** White college graduates were 13% of transplants in 1970 and 53% in 2024.
 * **California has caught up with New Jersey.** From 2021 to 2024, about 13,000 adults a year moved to the city from each. In 1980, New Jersey sent about 23,000 over five years, and California sent about 14,000.
 * **Transplants tend to cluster.** People born in other states make up 41% of adults in Greenwich Village, SoHo, and the Financial District, while only 3% in Elmhurst and Corona. The clusters have moved, too. In 1990, Harlem had the highest share, at 47%, and by 2022 to 2024 it was 23%. Over the same years, Williamsburg and Greenpoint went from 7% to 33%.

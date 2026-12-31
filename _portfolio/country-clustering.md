@@ -9,7 +9,7 @@ collection: portfolio
 
 **Choosing features by theory raised agreement with an expert classification from 34% to 87%.**
 
-Researchers often sort countries into three tiers of the world economy: core, semi-periphery, and periphery. Those lists usually rest on expert judgment. I tested whether unsupervised machine learning could reach the same tiers from public data, and which kinds of data matter most.
+World systems researchers often sort countries into three tiers of the world economy: core, semi-periphery, and periphery. Those lists usually rely on expert judgment. I tested whether unsupervised machine learning could reach the same tiers from public data, and which kinds of data matter most.
 
 ## Approach
 

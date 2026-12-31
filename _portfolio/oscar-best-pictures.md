@@ -1,7 +1,7 @@
 ---
 title: "What kinds of films win Best Picture?"
 excerpt: "Clustering all 98 Best Picture winners by era, runtime, and cast size separates them into classics, modern films, and epics."
-tools: "Python, scikit-learn, SPARQL"
+tools: "Python, scikit-learn, SPARQL, JavaScript"
 image: oscar-clusters.png
 order: 8
 collection: portfolio
@@ -20,6 +20,13 @@ I tried two clustering methods on a small dataset that most people already know:
 <figure class="chart">
   <img src="/images/projects/oscar-clusters.png" alt="Scatter plot of 98 Best Picture winners by award year and runtime, in three clusters. Classics are mostly before 1980, modern films are from 1980 on, and epics such as Gone with the Wind, Lawrence of Arabia, Titanic, and Oppenheimer appear in every era with longer runtimes.">
   <figcaption>The three k-means clusters. The model used five features, and two are shown here.</figcaption>
+</figure>
+
+## Try it yourself
+
+<figure class="chart chart--films">
+  <iframe src="/files/oscar-clusters/" title="Interactive clustering of Best Picture winners" loading="lazy"></iframe>
+  <figcaption>Choose what the films are grouped by, and how many groups to make. The groups are worked out again each time. It opens with the settings I used. <a href="/files/oscar-clusters/">Open it on its own page</a>.</figcaption>
 </figure>
 
 ## What I found

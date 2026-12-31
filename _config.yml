@@ -23,14 +23,14 @@ repository               : "egundy/egundy.github.io"
 #               Additional customization can be done by editing /_includes/author-profile.html
 author:
   # Biographic information
-  avatar           : # Photo filename in /images/, such as "profile.jpg"
+  avatar           : "profile-web.jpg" # Photo filename in /images/
   name             : "Evan Gunderson"
   pronouns         : "he/him"
   bio              : "Quantitative Social & Data Scientist"
   location         : "New York City"
   employer         : "CUNY Graduate Center"
   uri              : # URL
-  email            : "egunderson@gradcenter.cuny.edu" 
+  email            : "evan.gunderson94@gc.cuny.edu" 
 
   # Academic websites
   academia         : # URL
@@ -38,7 +38,7 @@ author:
   googlescholar    : "https://scholar.google.com/citations?user=dKkS2JwAAAAJ&hl=en"
   inspire-hep      : # URL
   impactstory      : # URL
-  orcid            : # URL
+  orcid            : "https://orcid.org/0009-0009-8951-6372"
   semantic         : # URL
   ssrn             : # URL
   pubmed           : # URL

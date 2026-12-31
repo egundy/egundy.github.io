@@ -79,6 +79,15 @@
     }
   }
 
+  &.chart--films iframe {
+    height: 830px;
+    max-height: none;
+
+    @media (max-width: 600px) {
+      height: 900px;
+    }
+  }
+
   &.chart--tall iframe {
     height: 680px;
     max-height: 90vh;

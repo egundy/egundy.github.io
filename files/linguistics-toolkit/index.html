@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text toolkit</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 15px/1.5 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; color: #e8eaeb; background: #16191b; }
+  #out { flex: 1; min-height: 0; overflow: auto; padding: 14px 14px 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #out > div { margin-bottom: 8px; }
+  .you { color: #7fd1b9; }
+  .dim { color: #a4abaf; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 4px 0 8px; }
+  button { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 10px; border: 1px solid #5b6469; border-radius: 4px; background: #23282b; color: #e8eaeb; text-align: left; cursor: pointer; }
+  button:hover { border-color: #a4abaf; }
+  :focus-visible { outline: 3px solid #6fb1ff; outline-offset: 1px; }
+  .np, .vp, .pp { display: inline-block; margin: 3px 2px; padding: 1px 6px 3px; border: 1px solid; border-radius: 4px; }
+  .np { border-color: #6fb1ff; } .vp { border-color: #ffb454; } .pp { border-color: #7fd1b9; }
+  .np > b { color: #6fb1ff; } .vp > b { color: #ffb454; } .pp > b { color: #7fd1b9; }
+  .np > b, .vp > b, .pp > b { font-size: 12px; margin-right: 5px; }
+  .tag { color: #a4abaf; font-size: 12px; }
+  mark { background: #5c4413; color: #fff; }
+  .scroll { overflow-x: auto; }
+  svg text { font: 15px ui-monospace, Consolas, Menlo, monospace; fill: #e8eaeb; text-anchor: middle; }
+  svg .s { font-size: 12px; fill: #a4abaf; }
+  svg path { fill: none; stroke: #6fb1ff; stroke-width: 1.5; } svg .head { fill: #6fb1ff; stroke: none; }
+  form { display: flex; gap: 8px; align-items: flex-start; padding: 10px 14px 14px; border-top: 1px solid #3a4145; }
+  form span { color: #7fd1b9; padding-top: 8px; }
+  textarea { flex: 1; min-width: 0; box-sizing: border-box; height: 40px; padding: 8px; font: inherit; font-size: 16px; line-height: 22px; border: 1px solid #5b6469; border-radius: 4px; background: #23282b; color: #e8eaeb; resize: none; }
+  textarea.big { height: 96px; }
+</style>
+</head>
+<body>
+<div id="out" role="log" aria-live="polite"></div>
+<form id="form"><span aria-hidden="true">&gt;</span><textarea id="in" aria-label="Type a menu number or your text" autocomplete="off" spellcheck="false"></textarea><button>Enter</button></form>
+<script>
+const STOPS = new Set(["a","about","above","after","again","against","ain","all","am","an","and","any","are","aren","as","at","be","because","been","before","being","below","between","both","but","by","can","couldn","d","did","didn","do","does","doesn","doing","don","down","during","each","few","for","from","further","had","hadn","has","hasn","have","haven","having","he","her","here","hers","herself","him","himself","his","how","i","if","in","into","is","isn","it","its","itself","just","ll","m","ma","me","mightn","more","most","mustn","my","myself","needn","no","nor","not","now","o","of","off","on","once","only","or","other","our","ours","ourselves","out","over","own","re","s","same","shan","she","should","shouldn","so","some","such","t","than","that","the","their","theirs","them","themselves","then","there","these","they","this","those","through","to","too","under","until","up","ve","very","was","wasn","we","were","weren","what","when","where","which","while","who","whom","why","will","with","won","wouldn","y","you","your","yours","yourself","yourselves"]);
+const out = document.getElementById('out'), box = document.getElementById('in');
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const say = (...kids) => { const d = el('div', '', ...kids); out.append(d); return d; };
+const load = (file, how = 'json') => fetch(file).then(r => { if (!r.ok) throw new Error(r.status); return r[how](); });
+const cache = {};
+const once = (file, how) => cache[file] ||= load(file, how).catch(e => { delete cache[file]; throw e; });
+
+// 1. Capital letters at the start, after . ! ?, and for "i" on its own
+const capitalize = s => (s.slice(0, 1).toUpperCase() + s.slice(1))
+  .replace(/([.!?]) ([a-z])/g, (m, a, b) => a + ' ' + b.toUpperCase()).replace(/ i(?= )/g, ' I');
+
+// 2. Same letters forward and backward
+const isPalindrome = s => { const t = s.toLowerCase().replace(/[^a-z]/g, ''); return !!t && t === [...t].reverse().join(''); };
+
+// NLTK's word tokenizer
+function tokenize(t) {
+  const steps = [
+    [/([«“‘„]|`+)/g, ' $1 '], [/^"/, '``'], [/(``)/g, ' $1 '], [/([ ([{<])("|'{2})/g, '$1 `` '],
+    [/(?<![\p{L}\p{N}_])(')(?!(?:re|ve|ll|m|t|s|d|n)(?![\p{L}\p{N}_]))(?=[\p{L}\p{N}_])/giu, '$1 '],
+    [/([^.])(\.)([\])}>"'»”’ ]*)\s*$/u, '$1 $2 $3 '], [/([:,])([^\d])/g, ' $1 $2'], [/([:,])$/, ' $1 '], [/\.{2,}/g, ' $& '],
+    [/[;@#$%&]/g, ' $& '], [/[\u2012-\u2015]/g, ' $& '], [/([^.])(\.)([\])}>"']*)\s*$/, '$1 $2$3 '], [/[?!]/g, ' $& '],
+    [/([^'])' /g, "$1 ' "], [/[*]/g, ' $& '], [/[\][(){}<>]/g, ' $& '], [/--/g, ' -- ']
+  ];
+  const ends = [
+    [/([»”’])/g, ' $1 '], [/''/g, " '' "], [/"/g, " '' "], [/\s+/g, ' '],
+    [/([^' ])('[sS]|'[mM]|'[dD]|') /g, '$1 $2 '], [/([^' ])('ll|'LL|'re|'RE|'ve|'VE|n't|N'T) /g, '$1 $2 '],
+    [/\b(can)(not)\b/gi, ' $1 $2 '], [/\b(d)('ye)\b/gi, ' $1 $2 '], [/\b(gim|lem)(me)\b/gi, ' $1 $2 '], [/\b(gon)(na)\b/gi, ' $1 $2 '],
+    [/\b(got)(ta)\b/gi, ' $1 $2 '], [/\b(more)('n)\b/gi, ' $1 $2 '], [/\b(wan)(na)(?=\s)/gi, ' $1 $2 '], [/ ('t)(is|was)\b/gi, ' $1 $2 ']
+  ];
+  for (const [a, b] of steps) t = t.replace(a, b);
+  t = ` ${t} `;
+  for (const [a, b] of ends) t = t.replace(a, b);
+  return t.trim().split(/\s+/).filter(Boolean);
+}
+
+// 3. Word counts, without common words
+const EXPAND = { "can't": 'can not', "won't": 'will not', "ain't": 'am not' };
+function frequency(text) {
+  const words = text.toLowerCase().replace(/’/g, "'").split(/\s+/)
+    .flatMap(w => (EXPAND[w] || w.replace(/n't\b/, ' not').replace(/'(s|m|d|ll|re|ve)\b/, '')).split(' '))
+    .flatMap(w => w.split(/[^\p{L}]+/u)).filter(w => w && !STOPS.has(w));
+  const n = new Map();
+  words.forEach(w => n.set(w, (n.get(w) || 0) + 1));
+  return [...n].sort((a, b) => b[1] - a[1]);
+}
+
+// 4. "X is/was/were/are like/as Y"
+function similes(text) {
+  return [...text.matchAll(/\b(\w+) (is|was|were|are) (like|as) (\w+)\b/g)].map(m => {
+    const end = m.index + m[0].length;
+    const a = text.lastIndexOf('.', m.index) + 1, b = text.indexOf('.', end);
+    return [text.slice(a, m.index), m[0], text.slice(end, b)].map(s => s.replace(/\s+/g, ' '));
+  });
+}
+
+// 8. NLTK's averaged perceptron tagger, then the chunk grammar
+function tagWords(model, words) {
+  const norm = w => w.includes('-') && w[0] !== '-' ? '!HYPHEN' : /^\d{4}$/.test(w) ? '!YEAR' : /^\d/.test(w) ? '!DIGITS' : w.toLowerCase();
+  const c = ['-START-', '-START2-', ...words.map(norm), '-END-', '-END2-'];
+  let p = '-START-', p2 = '-START2-';
+  return words.map((w, k) => {
+    let tag = Object.hasOwn(model.tagdict, w) ? model.classes[model.tagdict[w]] : null;
+    if (!tag) {
+      const i = k + 2, end = s => s.slice(-3);
+      const score = new Float64Array(model.classes.length);
+      for (const f of ['bias', `i suffix ${end(w)}`, `i pref1 ${w[0]}`, `i-1 tag ${p}`, `i-2 tag ${p2}`, `i tag+i-2 tag ${p} ${p2}`,
+        `i word ${c[i]}`, `i-1 tag+i word ${p} ${c[i]}`, `i-1 word ${c[i - 1]}`, `i-1 suffix ${end(c[i - 1])}`, `i-2 word ${c[i - 2]}`,
+        `i+1 word ${c[i + 1]}`, `i+1 suffix ${end(c[i + 1])}`, `i+2 word ${c[i + 2]}`]) {
+        const v = Object.hasOwn(model.weights, f) ? model.weights[f] : [];
+        for (let j = 0; j < v.length; j += 2) score[v[j]] += v[j + 1];
+      }
+      let best = 0;
+      score.forEach((s, j) => { if (s >= score[best]) best = j; });
+      tag = model.classes[best];
+    }
+    p2 = p; p = tag;
+    return { word: w, tag };
+  });
+}
+const GRAMMAR = [['NP', /(?:<(?:DT|JJ|NN[^>]*)>)+/g], ['PP', /<IN><NP>/g], ['VP', /(?:<MD>)?<VB[^>]*>(?:<(?:NP|PP)>)*/g]];
+function chunk(nodes) {
+  for (const [label, rule] of GRAMMAR) {
+    const text = nodes.map(n => `<${n.tag}>`).join('');
+    const next = []; let pos = 0, i = 0;
+    const take = to => { const got = []; while (pos < to) { got.push(nodes[i]); pos += nodes[i++].tag.length + 2; } return got; };
+    for (const m of text.matchAll(rule)) { next.push(...take(m.index)); next.push({ tag: label, kids: take(m.index + m[0].length) }); }
+    next.push(...take(text.length));
+    nodes = next;
+  }
+  return nodes;
+}
+const drawChunk = n => n.kids
+  ? el('span', n.tag.toLowerCase(), el('b', '', n.tag), ...n.kids.map(drawChunk))
+  : el('span', '', n.word, el('span', 'tag', `/${n.tag} `));
+
+// 7. Arrows from each word to the words that depend on it
+const ROLES = { nsubj: 'subject', dobj: 'object', det: 'determiner', prep: 'preposition', pobj: 'object', amod: 'adjective', aux: 'helper verb', ccomp: 'clause', csubj: 'clause subject', mark: 'marker', poss: 'possessive', dative: 'recipient', attr: 'attribute', advmod: 'adverb', acomp: 'adjective', npadvmod: 'modifier', dep: 'other' };
+function diagram(parse) {
+  const words = parse.filter(t => t[1] !== 'PUNCT'), at = new Map(words.map((t, i) => [parse.indexOf(t), i]));
+  const W = 104, arcs = words.map((t, i) => [i, at.get(t[3]), t[2]]).filter(a => a[0] !== a[1]);
+  const level = new Map();
+  [...arcs].sort((a, b) => Math.abs(a[0] - a[1]) - Math.abs(b[0] - b[1])).forEach(a => {
+    const lo = Math.min(a[0], a[1]), hi = Math.max(a[0], a[1]);
+    level.set(a, 1 + Math.max(0, ...[...level].filter(([b]) => Math.min(b[0], b[1]) < hi && Math.max(b[0], b[1]) > lo).map(([, l]) => l)));
+  });
+  const top = Math.max(...level.values()) * 34 + 20, w = words.length * W;
+  let s = `<svg width="${w}" height="${top + 50}" role="img" aria-label="Dependency diagram">`;
+  words.forEach((t, i) => { s += `<text x="${i * W + W / 2}" y="${top + 24}">${t[0]}</text><text class="s" x="${i * W + W / 2}" y="${top + 42}">${t[1].toLowerCase()}</text>`; });
+  for (const [a, l] of level) {
+    const [kid, parent, role] = a, d = Math.sign(kid - parent), x1 = parent * W + W / 2 + d * 8, x2 = kid * W + W / 2 - d * 3, y = top - l * 34;
+    s += `<path d="M${x1} ${top + 4}V${y + 8}Q${x1} ${y} ${x1 + d * 8} ${y}H${x2 - d * 8}Q${x2} ${y} ${x2} ${y + 8}V${top}"/><path class="head" d="M${x2 - 4} ${top - 2}h8l-4 8z"/>`
+      + `<text class="s" x="${(x1 + x2) / 2}" y="${y - 5}">${ROLES[role] || role}</text>`;
+  }
+  const div = el('div', 'scroll'); div.innerHTML = s + '</svg>'; return div;
+}
+
+const TASKS = {
+  1: { name: 'Capitalize a sentence', ask: 'Type a sentence without capital letters.', eg: ['hello there. i think i left the light on.'], run: t => say(capitalize(t)) },
+  2: { name: 'Check for a palindrome', ask: 'Type a word or phrase.', eg: ['A man, a plan, a canal: Panama', 'Never odd or even', 'Linguistics'], run: t => say(`"${t}" is ${isPalindrome(t) ? '' : 'not '}a palindrome.`) },
+  3: { name: 'Count the words in a text', ask: 'Paste some text. Common words such as "the" are left out.', big: true, eg: ['Use all of Pride and Prejudice'], run: async t => {
+    if (t === TASKS[3].eg[0]) t = await once('prideprej.txt', 'text');
+    const list = frequency(t).slice(0, 15), w = Math.max(0, ...list.map(r => r[0].length));
+    say(list.length ? list.map(([a, n]) => `${a.padEnd(w)}  ${n.toLocaleString('en-US')}`).join('\n') : 'There were no words left to count.');
+  } },
+  4: { name: 'Find similes in Pride and Prejudice', auto: async () => {
+    const found = similes(await once('prideprej.txt', 'text'));
+    say(`The pattern "X is/was/were/are like/as Y" matched ${found.length} times. Many are comparisons, not true similes, which shows the limits of a simple pattern.`);
+    found.forEach(([a, m, b]) => say('· ' + a.trim(), a.trim() ? ' ' : '', el('mark', '', m), b));
+  } },
+  5: { name: 'Diagram a sentence', ask: 'Pick a sentence. spaCy parsed these ahead of time, because its model is too big for a web page.', pick: async () => (await once('parses.json')), run: async t => {
+    const all = await once('parses.json'), p = all.find(x => plain(x) === t);
+    if (!p) { say('Please pick one of the sentences above. The Python version can diagram any sentence.'); return; }
+    out.append(diagram(p));
+    if (t.startsWith('The horse')) say('The parser gets this one wrong, as most readers do at first. It means "The horse that was raced past the barn fell."');
+  } },
+  6: { name: 'Split a sentence into phrases', ask: 'Type a sentence. It is split into noun (NP), verb (VP), and prepositional (PP) phrases.', eg: ['The old man walked to the small shop on the corner', 'My sister will read a long book about birds'], run: async t => {
+    const m = await once('tagger.json');
+    const words = tokenize(t);
+    if (words.length) say(...chunk(tagWords(m, words)).map(drawChunk));
+  } }
+};
+const plain = p => p.map(t => t[0]).join(' ').replace(/ ([.?!,])/g, '$1');
+
+let task = null, busy = false;
+function buttons(list) {
+  const row = el('div', 'chips');
+  list.forEach(([label, value]) => { const b = el('button', '', label); b.type = 'button'; b.onclick = () => enter(value); row.append(b); });
+  out.append(row);
+}
+function menu() {
+  task = null; box.className = '';
+  say(el('span', 'dim', 'Pick a task, or type its number.'));
+  buttons(Object.entries(TASKS).map(([k, t]) => [`${k}. ${t.name}`, k]));
+}
+const next = () => { if (task) say(el('span', 'dim', 'Try another, or type "menu".')); };
+async function enter(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  busy = true;
+  const top = say(el('span', 'you', '> ' + (text.length > 300 ? text.slice(0, 300) + '…' : text)));
+  try {
+    if (/^(menu|m|q)$/i.test(text)) menu();
+    else if (task) { await task.run(text); next(); if (task.eg || task.pick) buttons([['Menu', 'menu']]); }
+    else if (TASKS[text]?.auto) { await TASKS[text].auto(); menu(); }
+    else if (Object.hasOwn(TASKS, text)) {
+      const t = TASKS[text];
+      const eg = t.pick ? (await t.pick()).map(plain) : t.eg;
+      task = t;
+      box.className = t.big ? 'big' : '';
+      say(t.ask);
+      buttons([...eg.map(e => [e, e]), ['Menu', 'menu']]);
+    } else { say(`Type a number from 1 to ${Object.keys(TASKS).length}.`); }
+  } catch (e) { console.error(e); say('That did not load. Please try again.'); }
+  busy = false;
+  out.scrollTop = top.offsetTop - out.offsetTop - 8;
+}
+document.getElementById('form').addEventListener('submit', e => { e.preventDefault(); const t = box.value; box.value = ''; enter(t); });
+box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('form').requestSubmit(); } });
+say('*** Text toolkit ***');
+menu();
+</script>
+</body>
+</html>
