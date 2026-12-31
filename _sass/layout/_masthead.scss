@@ -66,6 +66,25 @@
   }
 }
 
+/* Initials logo that links home */
+.greedy-nav .visible-links .masthead__menu-item--logo a {
+  display: block;
+  width: 36px;
+  padding: 0;
+  border-bottom: 0;
+  line-height: 0;
+
+  &:before {
+    content: none;
+  }
+
+  svg {
+    display: block;
+    width: 36px;
+    height: 36px;
+  }
+}
+
 .masthead__menu-item.selected a {
   color: var(--global-text-color);
   font-weight: 700;

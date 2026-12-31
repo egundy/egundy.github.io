@@ -5,8 +5,8 @@
       <nav id="site-nav" class="greedy-nav">
         <button><span class="navicon"></span></button>
         <ul class="visible-links">
-          <li class="masthead__menu-item masthead__menu-item--lg persist {% if page.url == '/' or page.url == '/index.html' %}selected{% endif %}">
-            <a href="{{ base_path }}/">{{ site.title }}</a>
+          <li class="masthead__menu-item masthead__menu-item--lg masthead__menu-item--logo persist {% if page.url == '/' or page.url == '/index.html' %}selected{% endif %}">
+            <a href="{{ base_path }}/" aria-label="{{ site.title }}, home" title="{{ site.title }}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="13" fill="#2f7f93"/><path fill="#fff" d="M11.36 44.37H27.94V40.17H16.42V33.94H27.05V29.81H16.42V23.83H27.91V19.63H11.36ZM41.97 44.7C48.18 44.7 52.64 40.77 52.64 34.27V31.19H42.35V35.04H47.73C47.65 38.21 45.52 40.2 42 40.2C38.03 40.2 35.48 37.23 35.48 31.98C35.48 26.74 38.12 23.8 41.93 23.8C44.69 23.8 46.55 25.24 47.25 27.6H52.39C51.7 22.72 47.41 19.3 41.85 19.3C35.34 19.3 30.33 24.01 30.33 32.03C30.33 39.85 35.03 44.7 41.97 44.7Z"/></svg></a>
           </li>
           {% for link in site.data.navigation.main %}
             {% if link.url contains 'http' %}
