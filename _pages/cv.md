@@ -27,6 +27,10 @@ redirect_from:
 * Secured access to a private higher education dataset, merged it with federal data in Python, and analyzed 20 years of change in diversity language. Co-authored the article in *Sociological Forum*.
 * Built a Python scraper that collected more than 2,000 news articles, then used topic modeling and sentiment analysis to track shifts in how outlets framed diversity.
 
+## Talks and presentations
+
+{% for talk in site.talks reversed %}* [{{ talk.title }}]({{ talk.url }}). {{ talk.type }}, {{ talk.venue }}, {{ talk.location }}, {{ talk.date | date: "%B %Y" }}.
+{% endfor %}
 ## Leadership and additional experience
 
 * **Teaching Assistant**, Introduction to Sociology, University of Minnesota Duluth, fall 2022 and fall 2023
@@ -35,4 +39,4 @@ redirect_from:
 * Invited peer reviewer, *Sociological Forum*
 * Robert Franz Sociology Scholarship, and Dean's List
 
-See also my [projects](/portfolio/), [publications](/publications/), and [talks](/talks/).
+See also my [projects](/portfolio/) and [publications](/publications/), and a [map of my talks](/talks/).
