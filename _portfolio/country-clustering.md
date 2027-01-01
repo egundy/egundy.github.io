@@ -23,6 +23,13 @@ World systems researchers often sort countries into three tiers of the world eco
   <figcaption>For each feature set, the best clustering result (teal) and the most a trained model could reach (red). "D&amp;C" is the expert classification.</figcaption>
 </figure>
 
+## See the groups come together
+
+<figure class="chart chart--drift">
+  <iframe src="/files/world-systems-drift/" title="Animated world map that pulls each group of countries into one landmass" loading="lazy"></iframe>
+  <figcaption>Choose a group, and its countries drift together like continents. Land areas are to scale, but where a country sits inside a landmass doesn't mean anything. Gray countries had no trade data, had fewer than 1 million people, or couldn't be grouped. <a href="/files/world-systems-drift/">Open it on its own page</a>.</figcaption>
+</figure>
+
 ## What I found
 
 * K-means on trade data alone matched the experts for 34% of countries. It grouped countries by what they export, and not by rank.

@@ -79,6 +79,15 @@
     }
   }
 
+  &.chart--drift iframe {
+    height: 640px;
+    max-height: none;
+
+    @media (max-width: 600px) {
+      height: 800px;
+    }
+  }
+
   &.chart--films iframe {
     height: 830px;
     max-height: none;
